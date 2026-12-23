@@ -1,0 +1,14 @@
+{
+  "name": "apex-highway-traffic-racer",
+  "version": "1.0.0",
+  "description": "Endless top-down HTML5 Canvas traffic racer with Web Audio synth and Node.js persistent profile/telemetry backend.",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test tests/api.test.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

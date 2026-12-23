@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Apex Highway — Endless Traffic Racer</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Fullscreen Game Canvas Stage -->
+    <canvas id="game-canvas" aria-label="Endless 4-lane highway traffic racer"></canvas>
+
+    <!-- In-Game HUD -->
+    <header id="hud" class="hud hidden" aria-live="polite">
+      <div class="hud-left">
+        <div class="hud-card">
+          <span class="hud-label">Score</span>
+          <strong id="hud-score" class="hud-value tabular">0</strong>
+        </div>
+        <div class="hud-card">
+          <span class="hud-label">Distance</span>
+          <strong id="hud-distance" class="hud-value tabular">0 m</strong>
+        </div>
+        <div class="hud-card hud-coin-card">
+          <span class="hud-label">Coins</span>
+          <strong id="hud-coins" class="hud-value tabular">0</strong>
+        </div>
+        <div class="hud-card hud-lives-card">
+          <span class="hud-label">Lives</span>
+          <strong id="hud-lives" class="hud-value">♥ ♥</strong>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div class="boost-meter-wrap">
+          <div class="boost-meter-header">
+            <span>DASH BOOST <kbd id="hud-boost-key">SPACE</kbd></span>
+            <span id="hud-speed" class="tabular">130 km/h</span>
+          </div>
+          <div class="boost-bar-track">
+            <div id="hud-boost-fill" class="boost-bar-fill" style="width: 100%"></div>
+          </div>
+        </div>
+        <div class="hud-right-row">
+          <div class="hud-mini-stats">
+            <div><span>Overtakes</span><strong id="hud-overtakes" class="tabular">0</strong></div>
+            <div><span>Near Misses</span><strong id="hud-nearmisses" class="tabular">0</strong></div>
+          </div>
+          <button id="btn-hud-mute" class="icon-btn" type="button" title="Toggle Sound" aria-label="Toggle Sound">
+            🔊
+          </button>
+          <button id="btn-hud-pause" class="icon-btn" type="button" title="Pause (Esc)" aria-label="Pause Game">
+            ❚❚
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- On-Screen / Touch Controller -->
+    <div
+      id="touch-controls"
+      class="touch-controls hidden"
+      data-mode="auto"
+      data-style="both"
+      data-layout="right-handed"
+      data-size="normal"
+    >
+      <div class="touch-steer-group">
+        <button id="btn-touch-left" class="touch-btn" type="button" aria-label="Steer Left">◀</button>
+        <button id="btn-touch-right" class="touch-btn" type="button" aria-label="Steer Right">▶</button>
+      </div>
+      <div class="touch-pedal-group">
+        <button id="btn-touch-brake" class="touch-btn touch-brake-btn" type="button" aria-label="Brake">BRAKE</button>
+        <button id="btn-touch-throttle" class="touch-btn touch-gas-btn" type="button" aria-label="Throttle">GAS</button>
+        <button id="btn-touch-boost" class="touch-btn touch-boost-btn" type="button" aria-label="Dash Boost">
+          ⚡ BOOST
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Menu Overlay -->
+    <section id="menu-overlay" class="overlay-screen">
+      <div class="menu-topbar">
+        <div class="pill-group">
+          <div class="stat-pill coin-pill" title="Total Coins">
+            <span class="pill-dot coin-dot" aria-hidden="true"></span>
+            <span class="pill-label">Coins</span>
+            <strong id="menu-coins" class="pill-value tabular">0</strong>
+          </div>
+          <div class="stat-pill score-pill" title="Best Score">
+            <span class="pill-icon" aria-hidden="true">★</span>
+            <span class="pill-label">Best Score</span>
+            <strong id="menu-best-score" class="pill-value tabular">0</strong>
+          </div>
+        </div>
+
+        <div id="sync-badge" class="sync-badge" data-status="syncing" title="Backend synchronization status">
+          <span class="sync-dot"></span>
+          <span id="sync-text">Connecting...</span>
+        </div>
+      </div>
+
+      <div class="menu-center-card">
+        <div class="brand-badge">4-LANE NIGHT EXPRESSWAY</div>
+        <h1 class="game-title">APEX HIGHWAY</h1>
+        <p class="game-subtitle">
+          Thread night traffic at 280+ km/h, chain coin combos, and trigger nitro near misses.
+        </p>
+
+        <div class="menu-car-showcase">
+          <div class="menu-car-preview-wrap">
+            <canvas id="menu-car-preview" width="224" height="128" aria-hidden="true"></canvas>
+          </div>
+          <div class="menu-car-meta">
+            <span id="menu-car-class" class="menu-car-class">FERRARI GT</span>
+            <strong id="menu-equipped-car" class="menu-car-name">Rosso 488 GT</strong>
+          </div>
+          <button id="btn-menu-switch-car" class="btn-mini menu-car-switch" type="button">Change</button>
+        </div>
+
+        <div class="difficulty-bar" role="group" aria-label="Difficulty Mode">
+          <div class="difficulty-pills">
+            <button class="diff-pill" type="button" data-diff-mode="easy">Easy</button>
+            <button class="diff-pill active" type="button" data-diff-mode="normal">Normal</button>
+            <button class="diff-pill" type="button" data-diff-mode="hard">Hard</button>
+            <button class="diff-pill" type="button" data-diff-mode="custom">Custom</button>
+          </div>
+          <button id="btn-edit-difficulty" class="btn-mini" type="button" title="Modify Difficulty Mode">⚙ Tune</button>
+        </div>
+
+        <div class="menu-actions">
+          <button id="btn-play" class="btn btn-primary btn-lg btn-gloss" type="button">
+            ▶ RACE NOW
+          </button>
+          <div class="menu-secondary-row menu-secondary-three">
+            <button id="btn-garage" class="btn btn-secondary" type="button">
+              Garage
+            </button>
+            <button id="btn-menu-controller" class="btn btn-secondary" type="button">
+              Controller
+            </button>
+            <button id="btn-settings" class="btn btn-secondary" type="button">
+              Settings
+            </button>
+          </div>
+        </div>
+
+        <div class="telemetry-panel">
+          <div class="telemetry-header">
+            <span>LIFETIME TELEMETRY</span>
+            <span id="menu-total-runs" class="telemetry-runs tabular">0 runs</span>
+          </div>
+          <div class="telemetry-grid">
+            <div class="telemetry-cell telemetry-sky">
+              <span class="telemetry-label">Distance</span>
+              <strong id="telemetry-distance" class="telemetry-val tabular">0.0 km</strong>
+            </div>
+            <div class="telemetry-cell telemetry-emerald">
+              <span class="telemetry-label">Overtakes</span>
+              <strong id="telemetry-overtakes" class="telemetry-val tabular">0</strong>
+            </div>
+            <div class="telemetry-cell telemetry-amber">
+              <span class="telemetry-label">Near Misses</span>
+              <strong id="telemetry-nearmisses" class="telemetry-val tabular">0</strong>
+            </div>
+            <div class="telemetry-cell telemetry-violet">
+              <span class="telemetry-label">Time Driven</span>
+              <strong id="telemetry-time" class="telemetry-val tabular">00:00</strong>
+            </div>
+          </div>
+        </div>
+
+        <p id="menu-controls-hint" class="controls-hint">
+          Steer: <kbd>←</kbd>/<kbd>→</kbd> · Throttle/Brake: <kbd>↑</kbd>/<kbd>↓</kbd> · Dash Boost: <kbd>Space</kbd>
+        </p>
+      </div>
+    </section>
+
+    <!-- Garage Modal -->
+    <section id="garage-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="garage-title">
+      <div class="modal-card modal-wide">
+        <div class="modal-fixed-head">
+          <div class="modal-header">
+            <div>
+              <h2 id="garage-title">Garage & Livery</h2>
+              <p class="modal-subtitle">Unlock performance machines and customize your paint.</p>
+            </div>
+            <div class="modal-header-right">
+              <div class="stat-pill coin-pill">
+                <span class="pill-dot coin-dot" aria-hidden="true"></span>
+                <strong id="garage-coins" class="pill-value tabular">0</strong>
+              </div>
+              <button id="btn-close-garage" class="icon-btn" type="button" aria-label="Close Garage">✕</button>
+            </div>
+          </div>
+
+          <div class="swatch-bar">
+            <span class="swatch-title">Paint Color</span>
+            <div id="color-swatches" class="swatch-list"></div>
+          </div>
+        </div>
+
+        <div id="garage-grid" class="garage-grid modal-scroll-body"></div>
+      </div>
+    </section>
+
+    <!-- Settings & Controller Modal -->
+    <section id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div class="modal-card modal-settings">
+        <div class="modal-fixed-head">
+          <div class="modal-header">
+            <div>
+              <h2 id="settings-title">Settings &amp; Controller</h2>
+              <p class="modal-subtitle">Web Audio toggles, speed/throttle/brake/steer/boost tuning, and keybinds.</p>
+            </div>
+            <button id="btn-close-settings" class="icon-btn" type="button" aria-label="Close Settings">✕</button>
+          </div>
+
+          <div class="settings-tabs settings-tabs-four" role="tablist">
+            <button class="tab-btn active" type="button" role="tab" data-tab="audio" aria-selected="true">Audio</button>
+            <button class="tab-btn" type="button" role="tab" data-tab="difficulty" aria-selected="false">Difficulty</button>
+            <button class="tab-btn" type="button" role="tab" data-tab="controller" aria-selected="false">Controller</button>
+            <button class="tab-btn" type="button" role="tab" data-tab="display" aria-selected="false">Visuals &amp; Data</button>
+          </div>
+        </div>
+
+        <div class="modal-scroll-body modal-settings-body">
+          <div class="tab-panel" data-tab-panel="audio">
+          <div class="settings-section settings-section-first">
+            <h3>Audio (Web Audio API)</h3>
+            <div class="setting-row">
+              <div>
+                <strong>Master Sound</strong>
+                <p>Enable or mute all synthesized audio cues</p>
+              </div>
+              <label class="switch">
+                <input id="toggle-sound" type="checkbox" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <strong>Dash Boost Sweep</strong>
+                <p>Nitro turbine sweep &amp; near-miss air whoosh</p>
+              </div>
+              <div class="setting-controls">
+                <button id="btn-test-boost" class="btn-mini" type="button">Test</button>
+                <label class="switch">
+                  <input id="toggle-boost-sfx" type="checkbox" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <strong>Coin Pings (Pitch Escalation)</strong>
+                <p>Ascending musical chime chain on coin streaks</p>
+              </div>
+              <div class="setting-controls">
+                <button id="btn-test-coin" class="btn-mini" type="button">Test</button>
+                <label class="switch">
+                  <input id="toggle-coin-sfx" type="checkbox" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <strong>Impact &amp; Curb Cues</strong>
+                <p>Crash thuds and shoulder curb rumble</p>
+              </div>
+              <div class="setting-controls">
+                <button id="btn-test-impact" class="btn-mini" type="button">Test</button>
+                <label class="switch">
+                  <input id="toggle-impact-sfx" type="checkbox" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="tab-panel hidden" data-tab-panel="difficulty">
+          <div class="settings-section settings-section-first">
+            <div class="section-head-row">
+              <h3>Select &amp; Modify Difficulty Mode</h3>
+              <button id="btn-reset-difficulty" class="btn-mini" type="button">Reset Mode Defaults</button>
+            </div>
+
+            <div class="difficulty-pills difficulty-pills-modal" role="group" aria-label="Edit Difficulty Mode">
+              <button class="diff-pill-modal" type="button" data-diff-mode="easy">Easy</button>
+              <button class="diff-pill-modal active" type="button" data-diff-mode="normal">Normal</button>
+              <button class="diff-pill-modal" type="button" data-diff-mode="hard">Hard</button>
+              <button class="diff-pill-modal" type="button" data-diff-mode="custom">Custom</button>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <strong>Starting Lives</strong>
+                <p>Hits tolerated before crash ends run (<span id="diff-lives-label" class="tabular">2 lives</span>)</p>
+              </div>
+              <input id="range-diff-lives" type="range" min="1" max="5" step="1" value="2" />
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <strong>Traffic Density</strong>
+                <p>How closely traffic waves spawn (<span id="diff-density-label" class="tabular">1.00x</span>)</p>
+              </div>
+              <input id="range-diff-density" type="range" min="0.5" max="1.8" step="0.05" value="1.0" />
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <strong>Traffic Speed</strong>
+                <p>Cruise velocity of highway traffic cars (<span id="diff-speed-label" class="tabular">1.00x</span>)</p>
+              </div>
+              <input id="range-diff-speed" type="range" min="0.6" max="1.6" step="0.05" value="1.0" />
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <strong>Speed Ramp Rate</strong>
+                <p>How fast highway pace escalates over distance (<span id="diff-ramp-label" class="tabular">1.00x</span>)</p>
+              </div>
+              <input id="range-diff-ramp" type="range" min="0.5" max="2.0" step="0.05" value="1.0" />
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <strong>Traffic Lane Activity</strong>
+                <p>Frequency of traffic turn-signal lane shifts (<span id="diff-lane-label" class="tabular">1.00x</span>)</p>
+              </div>
+              <input id="range-diff-lane" type="range" min="0.5" max="2.0" step="0.05" value="1.0" />
+            </div>
+          </div>
+        </div>
+
+        <div class="tab-panel hidden" data-tab-panel="controller">
+          <div class="settings-section settings-section-first">
+            <div class="section-head-row">
+              <h3>Driving Controller Tuning</h3>
+              <button id="btn-reset-controller" class="btn-mini" type="button">Reset Defaults</button>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <strong>Top Speed Scale</strong>
+                <p>Adjust cruise and full-throttle highway pace (<span id="speed-scale-label" class="tabular">1.00x</span>)</p>
+              </div>
+              <input id="range-speed-scale" type="range" min="0.6" max="1.5" step="0.05" value="1.0" />
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <strong>Throttle Response</strong>
+                <p>How quickly the car accelerates on gas (<span id="throttle-label" class="tabular">1.00x</span>)</p>
+              </div>
+              <input id="range-throttle" type="range" min="0.5" max="2.0" step="0.05" value="1.0" />
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <strong>Brake Power</strong>
+                <p>Stopping force and minimum slow-down speed (<span id="brake-label" class="tabular">1.00x</span>)</p>
+              </div>
+              <input id="range-brake" type="range" min="0.5" max="2.0" step="0.05" value="1.0" />
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <strong>Steering Sensitivity</strong>
+                <p>Lateral lane-change speed and turn snap (<span id="sensitivity-label" class="tabular">1.00x</span>)</p>
+              </div>
+              <input id="range-sensitivity" type="range" min="0.5" max="2.0" step="0.05" value="1.0" />
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <strong>Dash Boost Power</strong>
+                <p>Nitro surge top speed and thrust punch (<span id="boost-power-label" class="tabular">1.00x</span>)</p>
+              </div>
+              <input id="range-boost-power" type="range" min="0.6" max="1.6" step="0.05" value="1.0" />
+            </div>
+          </div>
+
+          <div class="settings-section">
+            <div class="section-head-row">
+              <h3>Controller Layout <span id="controller-device-badge" class="device-badge">Desktop</span></h3>
+              <div class="controller-profile-switch" role="group" aria-label="Controller Profile View">
+                <button id="btn-profile-desktop" class="profile-switch-btn active" type="button">Desktop</button>
+                <button id="btn-profile-mobile" class="profile-switch-btn" type="button">Mobile</button>
+              </div>
+            </div>
+
+            <div id="controller-desktop-panel">
+              <div class="keybind-grid">
+                <div class="keybind-item">
+                  <span>Steer Left</span>
+                  <button class="keybind-btn" type="button" data-action="steerLeft">←</button>
+                </div>
+                <div class="keybind-item">
+                  <span>Steer Right</span>
+                  <button class="keybind-btn" type="button" data-action="steerRight">→</button>
+                </div>
+                <div class="keybind-item">
+                  <span>Throttle</span>
+                  <button class="keybind-btn" type="button" data-action="throttle">↑</button>
+                </div>
+                <div class="keybind-item">
+                  <span>Brake</span>
+                  <button class="keybind-btn" type="button" data-action="brake">↓</button>
+                </div>
+                <div class="keybind-item keybind-wide">
+                  <span>Dash Boost</span>
+                  <button class="keybind-btn" type="button" data-action="boost">Space</button>
+                </div>
+              </div>
+
+              <div class="setting-row">
+                <div>
+                  <strong>On-Screen Controller Pedals</strong>
+                  <p>Show touch/click steer, brake, gas &amp; boost buttons during race</p>
+                </div>
+                <select id="select-onscreen-controller" class="select-input">
+                  <option value="auto">Auto (Touch)</option>
+                  <option value="always">Always Show</option>
+                  <option value="off">Hidden</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="controller-mobile-panel" class="hidden">
+              <div class="setting-row">
+                <div>
+                  <strong>Touch Steering Mode</strong>
+                  <p>Choose tap buttons, road drag, or both</p>
+                </div>
+                <select id="select-mobile-style" class="select-input">
+                  <option value="both">Buttons + Drag Road</option>
+                  <option value="buttons">Touch Buttons Only</option>
+                  <option value="drag">Thumb Drag Only</option>
+                </select>
+              </div>
+
+              <div class="setting-row">
+                <div>
+                  <strong>Handedness Layout</strong>
+                  <p>Swap steering and gas/brake/boost sides</p>
+                </div>
+                <select id="select-mobile-layout" class="select-input">
+                  <option value="right-handed">Steer Left · Pedals Right</option>
+                  <option value="left-handed">Pedals Left · Steer Right</option>
+                </select>
+              </div>
+
+              <div class="setting-row">
+                <div>
+                  <strong>Touch Pedal Size</strong>
+                  <p>Adjust on-screen button size for your grip</p>
+                </div>
+                <select id="select-mobile-size" class="select-input">
+                  <option value="compact">Compact</option>
+                  <option value="normal">Standard</option>
+                  <option value="large">Large</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="tab-panel hidden" data-tab-panel="display">
+          <div class="settings-section settings-section-first">
+            <h3>Visuals</h3>
+            <div class="setting-row">
+              <div>
+                <strong>Camera Impact Shake</strong>
+                <p>Micro-shake during nitro dash and collisions</p>
+              </div>
+              <label class="switch">
+                <input id="toggle-shake" type="checkbox" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <strong>City Scenery Detail</strong>
+                <p>Lit rooftop windows, helipads, and lamp light cones</p>
+              </div>
+              <select id="select-city-detail" class="select-input">
+                <option value="high">High Detail</option>
+                <option value="low">Performance</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="settings-section danger-zone">
+            <h3>Profile Persistence</h3>
+            <div class="setting-row">
+              <div>
+                <strong>Reset Player Profile</strong>
+                <p>Clears coins, best score, garage unlocks, and telemetry</p>
+              </div>
+              <div id="reset-controls" class="reset-controls">
+                <button id="btn-reset-prompt" class="btn btn-danger" type="button">Reset Profile</button>
+                <div id="reset-confirm-group" class="reset-confirm-group hidden">
+                  <button id="btn-reset-confirm" class="btn btn-danger" type="button">Confirm Reset</button>
+                  <button id="btn-reset-cancel" class="btn btn-secondary" type="button">Cancel</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pause Modal -->
+    <section id="pause-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+      <div class="modal-card modal-compact">
+        <h2 id="pause-title">Race Paused</h2>
+        <p class="modal-subtitle">Catch your breath before diving back into traffic.</p>
+        <div class="modal-stack-actions">
+          <button id="btn-resume" class="btn btn-primary" type="button">Resume Race</button>
+          <button id="btn-pause-controller" class="btn btn-secondary" type="button">Controller &amp; Tuning</button>
+          <button id="btn-pause-settings" class="btn btn-secondary" type="button">Settings</button>
+          <button id="btn-quit-run" class="btn btn-ghost" type="button">Quit to Menu</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Game Over Run Summary Modal -->
+    <section id="gameover-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gameover-title">
+      <div class="modal-card modal-compact">
+        <div id="gameover-new-best" class="new-best-banner hidden">NEW BEST SCORE!</div>
+        <h2 id="gameover-title">Run Complete</h2>
+        <p class="modal-subtitle">Telemetry saved and synced with your profile.</p>
+
+        <div class="summary-grid">
+          <div class="summary-cell summary-highlight">
+            <span>Final Score</span>
+            <strong id="summary-score" class="tabular">0</strong>
+          </div>
+          <div class="summary-cell summary-highlight">
+            <span>Coins Collected</span>
+            <strong id="summary-coins" class="tabular">+0</strong>
+          </div>
+          <div class="summary-cell">
+            <span>Distance</span>
+            <strong id="summary-distance" class="tabular">0 m</strong>
+          </div>
+          <div class="summary-cell">
+            <span>Overtakes</span>
+            <strong id="summary-overtakes" class="tabular">0</strong>
+          </div>
+          <div class="summary-cell">
+            <span>Near Misses</span>
+            <strong id="summary-nearmisses" class="tabular">0</strong>
+          </div>
+          <div class="summary-cell">
+            <span>Time Driven</span>
+            <strong id="summary-time" class="tabular">00:00</strong>
+          </div>
+        </div>
+
+        <div class="modal-stack-actions">
+          <button id="btn-retry" class="btn btn-primary" type="button">Race Again</button>
+          <button id="btn-gameover-menu" class="btn btn-secondary" type="button">Main Menu</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>
